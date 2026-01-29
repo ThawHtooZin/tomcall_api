@@ -59,11 +59,13 @@ class MessageController extends Controller
     {
         $wsUrl = env('WS_SERVER_URL', 'http://192.168.100.91:8765');
         $secret = env('WS_SHARED_SECRET', 'dev-secret');
+        $url = $wsUrl.'/internal/broadcast';
 
         try {
-            Http::timeout(2)
+            \Log::info('WS broadcast: sending to '.$url.' conversation_id='.$conversationId.' message_id='.$message->id);
+            $response = Http::timeout(5)
                 ->withHeaders(['X-WS-SECRET' => $secret])
-                ->post($wsUrl.'/internal/broadcast', [
+                ->post($url, [
                     'conversation_id' => $conversationId,
                     'message' => [
                         'id' => $message->id,
@@ -78,8 +80,13 @@ class MessageController extends Controller
                         ],
                     ],
                 ]);
+            if ($response->successful()) {
+                \Log::info('WS broadcast: ok conversation_id='.$conversationId.' response='.$response->body());
+            } else {
+                \Log::warning('WS broadcast: failed conversation_id='.$conversationId.' status='.$response->status().' body='.$response->body());
+            }
         } catch (\Throwable $e) {
-            // Best-effort; message is still saved and can be fetched via REST.
+            \Log::error('WS broadcast: error conversation_id='.$conversationId.' '.$e->getMessage());
             report($e);
         }
     }
